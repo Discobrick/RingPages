@@ -7,7 +7,6 @@ move-folders:
 
 ignore:
   - README.md
-  - docs
   - notes
   - _ref
   - .nodeterm

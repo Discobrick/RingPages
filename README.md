@@ -3,7 +3,7 @@
 A World of Warcraft **Forever** addon that adds extra pages to the gamepad **Start** menu ring, in the game's own ring style.
 Page with **LB / RB** like the built-in pages. Point the right stick at a slot and let go to use it; no A press needed.
 
-![Main menu ring](docs/main-menu.png)
+![Main menu ring](.previews/01-main-menu.png)
 
 ## Pages
 
@@ -12,9 +12,9 @@ A type that fills more than 8 slots spills onto more pages (Items 1, Items 2, â€
 
 | | |
 |---|---|
-| **Items**: usable items from your bags, recipes left out. Stacks show their count. ![Items](docs/items-1.png) | ![Items, page 2](docs/items-2.png) |
-| **Quest Items**: items you can use, or that start a quest. ![Quest items](docs/quest-items.png) | **Phrases**: send a chat line to instance, raid, party or say. `%s` becomes your target's name. ![Phrases](docs/phrases.png) |
-| **Macros**: account and character macros. ![Macros](docs/macros.png) | **Addons**: the minimap buttons of your other addons. ![Addons](docs/addons.png) |
+| **Items**: usable items from your bags, recipes left out. Stacks show their count. ![Items](.previews/02-items-1.png) | ![Items, page 2](.previews/03-items-2.png) |
+| **Quest Items**: items you can use, or that start a quest. ![Quest items](.previews/04-quest-items.png) | **Phrases**: send a chat line to instance, raid, party or say. `%s` becomes your target's name. ![Phrases](.previews/05-phrases.png) |
+| **Macros**: account and character macros. ![Macros](.previews/06-macros.png) | **Addons**: the minimap buttons of your other addons. ![Addons](.previews/07-addons.png) |
 
 ## Settings
 
@@ -22,14 +22,14 @@ Options â†’ AddOns. Both pages work fully with a controller.
 
 **RingPages** turns each page type on or off.
 
-![Settings](docs/settings.png)
+![Settings](.previews/08-settings.png)
 
 **RingPages Phrases** edits the phrase pages. Pick a page, add or delete pages, rename them and edit up to 8 phrases each.
 Delete asks for a second press on the button itself. Typing needs a keyboard or an on-screen keyboard (Steam, Windows, PadChat).
 
-![Phrase settings](docs/settings-phrases.png)
-![Custom phrase page settings](docs/settings-phrases-custom.png)
-![Custom phrase page on the ring](docs/custom-phrase-page.png)
+![Phrase settings](.previews/09-settings-phrases.png)
+![Custom phrase page settings](.previews/10-settings-phrases-custom.png)
+![Custom phrase page on the ring](.previews/11-custom-phrase-page.png)
 
 `/ringpages` opens the settings.
 
