@@ -10,6 +10,8 @@ Page with **LB / RB** like the built-in pages. Point the right stick at a slot a
 Ring order: **Items** ← *the game's 3 pages* → **Quest Items** → **Phrase pages** → **Macros** → **Character Macros** → **Addons**.
 A type that fills more than 8 slots spills onto more pages (Items 1, Items 2, …).
 
+Most pages fill themselves: Items, Quest Items, Macros and Addons are built from your bags, your macros and your minimap buttons each time the ring opens. You can't pick or pin specific items on them. Only the phrase pages are yours to edit (see Settings). To put something specific on the ring, make a macro for it.
+
 | | |
 |---|---|
 | **Items**: usable items from your bags, recipes left out. Stacks show their count. ![Items](.previews/02-items-1.png) | ![Items, page 2](.previews/03-items-2.png) |
@@ -40,5 +42,5 @@ Copy or link the `RingPages` folder into `World of Warcraft\_forever_\Interface\
 ## Known limitations
 
 - **Too many pages break the page indicator.** The dot row under the title sits on the game's fixed-size plate. Around 11 pages (one dot each) fill it, as in the screenshots above. Past that, the dots and the LB/RB icons run off the plate's edges. Paging still works, but it looks broken. Turn off page types you don't use, or keep fewer phrase pages, to stay under the limit.
-- Combat: the extra pages can't be opened in combat. If one is open when combat starts it stays open: LB/RB page through the extra pages only (the game's three come back after combat), and phrases keep the ring open after sending. Bag changes during combat show up after it.
+- Combat: all pages work in combat, but they show your bags as they were when combat started; bag changes during combat show up after it. In combat, `%s` in a phrase only uses your hard target (not soft targets).
 - Each settings page must fit on screen without scrolling, or the controller can't reach the rows below the fold. This can happen at a very large UI scale.
