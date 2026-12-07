@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: RingPages
+## Notes: Adds Quest Item, Item and Chat Phrase pages to the gamepad Start-menu ring.
+## Version: 0.7.4
+## OptionalDeps: Blizzard_Gamepad
+## SavedVariables: RingPagesDB
+RingPages.xml
+RingPages.lua
+Options.lua
