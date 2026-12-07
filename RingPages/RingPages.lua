@@ -6,7 +6,9 @@
 --  * Blizzard's 3 pages stay on Blizzard's GamepadRadial, untouched. Our pages live on RingPagesRadial, a visual twin.
 --  * LB/RB go to secure buttons. Paging inside Blizzard's ring "clicks" Blizzard's own page buttons; hopping between
 --    the two rings shows/hides GamepadRadial from a restricted snippet. Both run securely, so Blizzard's code stays clean.
---  * Everything of ours is out-of-combat only (bindings and secure attributes can't change in combat).
+--  * Bindings and secure attributes can't change in combat. Our ring can't be opened in combat, but if it's open
+--    when combat starts it stays open: paging (our pages only), slot use and closing then run in restricted
+--    snippets from state prepared out of combat (SyncSlots, the snippets on useBtn / Prev / Next / Close).
 local ADDON, ns = ...
 
 local BLIZZ_PAGES = 3 -- ponytail: mirrors the local MAIN_MENU_PAGE_COUNT in GamepadRadial.lua
@@ -20,6 +22,8 @@ local function Init()
 	local Basic = getmetatable(R.segmentOptions.bags).__index
 	local left, right = {}, {} -- our pages on each side of Blizzard's three
 	local armed, transitioning
+	local secureHeader = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
+	local ringOwner = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate") -- protected: snippets clear its bindings in combat
 
 	-- Our ring borrows Blizzard's stick/selection logic; these only touch the frame they're called on.
 	for _, m in ipairs({ "ProcessInput", "BeginSelection", "EndSelection", "IsSelecting", "CancelSelection", "PositionDisabledHighlight", "FillSegmentData" }) do
@@ -77,6 +81,27 @@ local function Init()
 		if self:GetAttribute("type") then F:Hide() end
 	end)
 
+	-- Combat: PreClick can't set attributes, so this snippet picks the slot itself. It reads the right stick
+	-- (GetGamePadState is allowed in snippets) at key-up, maps the angle to a slot with Blizzard's ProcessInput
+	-- formula, and looks the slot up in attributes written out of combat by SyncSlots ("s<pos>-<slot>" = "item|0 3").
+	SecureHandlerSetFrameRef(useBtn, "owner", ringOwner)
+	SecureHandlerWrapScript(useBtn, "OnClick", secureHeader, [[
+		if not PlayerInCombat() then return end
+		self:SetAttribute("type", nil)
+		local st = GetGamePadState()
+		local s = st and st.sticks[self:GetAttribute("cam") or 0]
+		if not s or s.len >= 0.75 or s.len < 0.15 then return end
+		local deg = math.deg(math.atan2(s.y, s.x))
+		if deg < -22.5 then deg = deg + 360 end
+		local slot = math.floor((deg + 45) / 45 + 0.5)
+		local v = self:GetAttribute("s" .. (self:GetAttribute("pos") or 0) .. "-" .. slot)
+		if not v then return end
+		local typ, arg = strsplit("|", v)
+		self:SetAttribute("type", typ)
+		self:SetAttribute(typ, typ == "macro" and tonumber(arg) or arg)
+		self:GetFrameRef("owner"):ClearBindings() -- PostClick then hides the ring
+	]])
+
 	local function SendPhrase(text)
 		local target = UnitName("target") or UnitName("softenemy") or UnitName("softfriend") or RADIAL_LABEL_NO_TARGET
 		local chan = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT" or IsInRaid() and "RAID" or IsInGroup() and "PARTY" or "SAY"
@@ -91,7 +116,6 @@ local function Init()
 		local h = Basic.Create({
 			label = count > 1 and (info.itemName .. " x" .. count) or info.itemName,
 			icon = info.iconFileID,
-			isEnabled = NotInCombat,
 			action = function() return false end, -- the release key-up on useBtn does the actual use and closes the ring
 		})
 		h.secure = { type = "item", item = bag .. " " .. slot }
@@ -112,7 +136,6 @@ local function Init()
 		local h = Basic.Create({
 			label = name,
 			icon = icon,
-			isEnabled = NotInCombat,
 			action = function() return false end, -- the release key-up on useBtn runs it
 		})
 		h.secure = { type = "macro", macro = index }
@@ -139,8 +162,10 @@ local function Init()
 			label = text,
 			text = text,
 			icons = { up = "gamepad-radial-icon-chat", down = "gamepad-radial-icon-chat-down", disabled = "gamepad-radial-icon-chat-disabled" },
-			isEnabled = NotInCombat,
-			action = function(self) SendPhrase(self.text) end,
+			action = function(self)
+				SendPhrase(self.text)
+				if InCombatLockdown() then return false end -- stay open: closing in combat must go through a secure click
+			end,
 		})
 	end
 
@@ -233,6 +258,22 @@ local function Init()
 			AddPages(right, Macros(Constants.MacroConsts.MAX_ACCOUNT_MACROS + 1, Constants.MacroConsts.MAX_ACCOUNT_MACROS + character), "Character Macros")
 		end
 		if show.addons then AddPages(right, MinimapButtons(), "Addons") end
+
+		-- Combat copy of every slot's secure action, for the useBtn snippet (out of combat only).
+		local L = #left
+		useBtn:SetAttribute("left", L)
+		useBtn:SetAttribute("total", Total())
+		local state = C_GamePad.GetDeviceMappedState()
+		for i = 1, state and state.stickCount or 0 do
+			if C_GamePad.StickIndexToConfigName(i - 1) == "Camera" then useBtn:SetAttribute("cam", i) end
+		end
+		for pos = 1, Total() do
+			local page = PageAt(pos)
+			for i = 1, PER_PAGE do
+				local s = type(page) == "table" and page.buttons[i] and page.buttons[i].secure
+				useBtn:SetAttribute("s" .. pos .. "-" .. i, s and (s.type .. "|" .. (s.item or s.macro)) or nil)
+			end
+		end
 	end
 
 	---------------------------------------------------------------- page dots (one row across both rings)
@@ -275,7 +316,6 @@ local function Init()
 	end
 
 	---------------------------------------------------------------- LB/RB secure routing
-	local secureHeader = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
 	local function FuncButton(key) return _G["InputFunctionBindingButton_" .. key] end -- Blizzard's own binding buttons
 
 	local function GoTo(pos) end -- forward declared below
@@ -286,14 +326,28 @@ local function Init()
 		b.dir = dir
 		b:RegisterForClicks("AnyDown")
 		b:SetAttribute("useOnKeyDown", true)
+		b:SetAttribute("dir", dir)
 		SecureHandlerSetFrameRef(b, "radial", R)
+		SecureHandlerSetFrameRef(b, "use", useBtn)
 		SecureHandlerWrapScript(b, "OnClick", secureHeader, [[
+			if PlayerInCombat() then
+				-- Blizzard's ring can't be shown/hidden in combat: step through our pages only, skipping its three.
+				local u = self:GetFrameRef("use")
+				local n, L, pos = u:GetAttribute("total"), u:GetAttribute("left"), u:GetAttribute("pos")
+				if not (n and L and pos) or n <= 3 then return false end
+				repeat pos = (pos - 1 + self:GetAttribute("dir")) % n + 1 until pos <= L or pos > L + 3
+				u:SetAttribute("pos", pos)
+				self:CallMethod("CombatPage", pos)
+				return false
+			end
 			local a = self:GetAttribute("ringpages-pre")
 			if a == "show" then self:GetFrameRef("radial"):Show(true)
 			elseif a == "hide" then self:GetFrameRef("radial"):Hide(true) end
 		]])
+		function b:CombatPage(pos) GoTo(pos) end
 		b:SetScript("PreClick", function() transitioning = true end)
 		b:SetScript("PostClick", function(self)
+			if InCombatLockdown() then transitioning = false return end -- the snippet already paged
 			if self.target then
 				if F:IsShown() then GoTo(self.target) else F.pos = self.target; F:Show() end
 			elseif F:IsShown() and R:IsShown() then
@@ -338,10 +392,13 @@ local function Init()
 	end
 
 	---------------------------------------------------------------- bindings
-	local blizzOwner, ringOwner = CreateFrame("Frame"), CreateFrame("Frame")
+	local blizzOwner = CreateFrame("Frame")
 	CreateFrame("Button", "RingPagesNoop") -- swallows pad buttons we don't use while our ring is open
-	local closeBtn = CreateFrame("Button", "RingPagesClose")
-	closeBtn:SetScript("OnClick", function() F:Hide() end)
+	-- Secure so it can drop our bindings in combat (OnHide can't then).
+	local closeBtn = CreateFrame("Button", "RingPagesClose", UIParent, "SecureHandlerClickTemplate")
+	SecureHandlerSetFrameRef(closeBtn, "owner", ringOwner)
+	closeBtn:SetAttribute("_onclick", [[ if PlayerInCombat() then self:GetFrameRef("owner"):ClearBindings() end ]])
+	closeBtn:SetScript("PostClick", function() F:Hide() end)
 
 	-- What a stick release would trigger = the last slot the stick pointed at (empty slot disarms).
 	-- Kept after EndSelection on purpose: the stick key-up may arrive after Blizzard's release logic cleared the highlight.
@@ -360,11 +417,15 @@ local function Init()
 	-- camera-relative movement), so it's on only while the right stick is off-centre: you walk normally, and the
 	-- character pauses only while you aim at a slot.
 	-- ponytail: assumes the stick leaves the deadzone before crossing the key threshold; an instant flick could miss.
-	local STICK_CVAR, savedStickCVar, stickOn, offToken = "GamePadStickAxisButtons", nil, false, 0
+	local STICK_CVAR, stickOn, offToken = "GamePadStickAxisButtons", false, 0
+	local hasStickCVar = C_CVar.GetCVar(STICK_CVAR) ~= nil
+	-- Always restore to "0": a /reload with the ring open used to leave "1" saved, which kills the left stick everywhere.
+	-- ponytail: assumes nothing else wants stick keys on.
+	if hasStickCVar then C_CVar.SetCVar(STICK_CVAR, "0") end
 	local function StickKeys(on)
-		if not savedStickCVar or on == stickOn then return end
+		if not hasStickCVar or on == stickOn then return end
 		stickOn = on
-		C_CVar.SetCVar(STICK_CVAR, on and "1" or savedStickCVar)
+		C_CVar.SetCVar(STICK_CVAR, on and "1" or "0")
 	end
 
 	local function BindRing()
@@ -388,6 +449,7 @@ local function Init()
 	function GoTo(pos)
 		Arm(nil)
 		F.pos = pos
+		if not InCombatLockdown() then useBtn:SetAttribute("pos", pos) end
 		F.currentPage = PageAt(pos)
 		F.HeaderText:SetText(F.currentPage.header)
 		F:FillSegmentData()
@@ -404,8 +466,8 @@ local function Init()
 		self.isCancelled, self.currentIndex, self.lastDistanceSq = false, 0, 0
 		self.SegmentHighlight:Hide()
 		self:EnableGamePadStick(true)
-		savedStickCVar, stickOn = C_CVar.GetCVar(STICK_CVAR), false
-		if not savedStickCVar and not self.warned then
+		stickOn = C_CVar.GetCVar(STICK_CVAR) == "1"
+		if not hasStickCVar and not self.warned then
 			self.warned = true
 			print("|cffffd100RingPages|r: this client has no " .. STICK_CVAR .. " CVar, so item slots can't fire on release.")
 		end
@@ -457,13 +519,18 @@ local function Init()
 		if not InCombatLockdown() then ClearOverrideBindings(blizzOwner) end
 	end)
 
-	-- PLAYER_REGEN_DISABLED fires just before lockdown: last chance to drop our bindings; Blizzard's ring is native in combat.
+	-- PLAYER_REGEN_DISABLED fires just before lockdown: last chance to change bindings. Blizzard's ring is native in
+	-- combat (LB/RB can't hop into ours); our ring, if open, keeps its bindings and stays open.
 	local ev = CreateFrame("Frame")
 	ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-	ev:SetScript("OnEvent", function()
-		F:Hide()
+	ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+	ev:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_REGEN_ENABLED" then Route() return end
 		ClearOverrideBindings(blizzOwner)
-		ClearOverrideBindings(ringOwner)
+		if not F:IsShown() or R:IsShown() then
+			F:Hide()
+			ClearOverrideBindings(ringOwner)
+		end
 		RefreshBlizzDots()
 	end)
 end

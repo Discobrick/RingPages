@@ -40,5 +40,5 @@ Copy or link the `RingPages` folder into `World of Warcraft\_forever_\Interface\
 ## Known limitations
 
 - **Too many pages break the page indicator.** The dot row under the title sits on the game's fixed-size plate. Around 11 pages (one dot each) fill it, as in the screenshots above. Past that, the dots and the LB/RB icons run off the plate's edges. Paging still works, but it looks broken. Turn off page types you don't use, or keep fewer phrase pages, to stay under the limit.
-- Out of combat only. Entering combat closes the extra pages; the game's own pages still work.
+- Combat: the extra pages can't be opened in combat. If one is open when combat starts it stays open: LB/RB page through the extra pages only (the game's three come back after combat), and phrases keep the ring open after sending. Bag changes during combat show up after it.
 - Each settings page must fit on screen without scrolling, or the controller can't reach the rows below the fold. This can happen at a very large UI scale.
