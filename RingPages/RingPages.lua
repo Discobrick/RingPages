@@ -417,7 +417,7 @@ local function Init()
 	-- camera-relative movement), so it's on only while the right stick is off-centre: you walk normally, and the
 	-- character pauses only while you aim at a slot.
 	-- ponytail: assumes the stick leaves the deadzone before crossing the key threshold; an instant flick could miss.
-	local STICK_CVAR, stickOn, offToken = "GamePadStickAxisButtons", false, 0
+	local STICK_CVAR, stickOn = "GamePadStickAxisButtons", false
 	local hasStickCVar = C_CVar.GetCVar(STICK_CVAR) ~= nil
 	-- Always restore to "0": a /reload with the ring open used to leave "1" saved, which kills the left stick everywhere.
 	-- ponytail: assumes nothing else wants stick keys on.
@@ -426,6 +426,33 @@ local function Init()
 		if not hasStickCVar or on == stickOn then return end
 		stickOn = on
 		C_CVar.SetCVar(STICK_CVAR, on and "1" or "0")
+	end
+
+	-- Our ring doesn't capture stick input (a frame with EnableGamePadStick swallows the left stick too, so you
+	-- couldn't walk). It polls the right stick instead and stops the camera turning by zeroing its speeds while open.
+	-- The originals are kept in the saved variables so a /reload with the ring open can't leave the camera frozen.
+	local CAM_CVARS = { "GamePadCameraYawSpeed", "GamePadCameraPitchSpeed" }
+	local function FreezeCamera(freeze)
+		local db = RingPagesDB
+		if freeze and not db.camSpeed then
+			db.camSpeed = {}
+			for _, c in ipairs(CAM_CVARS) do db.camSpeed[c] = C_CVar.GetCVar(c); C_CVar.SetCVar(c, "0") end
+		elseif not freeze and db.camSpeed then
+			for c, v in pairs(db.camSpeed) do C_CVar.SetCVar(c, v) end
+			db.camSpeed = nil
+		end
+	end
+	FreezeCamera(false) -- undo a freeze left behind by a /reload with the ring open
+
+	local function CameraStick()
+		local state = C_GamePad.GetDeviceMappedState()
+		for i = 1, state and state.stickCount or 0 do
+			if C_GamePad.StickIndexToConfigName(i - 1) == "Camera" then
+				local s = state.sticks[i]
+				return s.x, s.y, s.len
+			end
+		end
+		return 0, 0, 0
 	end
 
 	local function BindRing()
@@ -465,7 +492,7 @@ local function Init()
 	F:SetScript("OnShow", function(self)
 		self.isCancelled, self.currentIndex, self.lastDistanceSq = false, 0, 0
 		self.SegmentHighlight:Hide()
-		self:EnableGamePadStick(true)
+		FreezeCamera(true)
 		stickOn = C_CVar.GetCVar(STICK_CVAR) == "1"
 		if not hasStickCVar and not self.warned then
 			self.warned = true
@@ -476,8 +503,7 @@ local function Init()
 	end)
 
 	F:SetScript("OnHide", function(self)
-		self:EnableGamePadStick(false)
-		offToken = offToken + 1
+		FreezeCamera(false)
 		StickKeys(false)
 		self:EndSelection()
 		for _, seg in ipairs(self.SegmentList) do seg:SetHandler(nil) end
@@ -486,18 +512,17 @@ local function Init()
 		if not transitioning then PlaySound(SOUNDKIT.GAMEPAD_RADIAL_MENU_CLOSE) end
 	end)
 
-	-- Same stick feed Blizzard's ring gets (InputAxisBinding.lua); returning false = handled, so the camera stays put.
-	F:SetScript("OnGamepadStick", function(self, stick, x, y)
-		if stick ~= "Camera" then return true end
-		offToken = offToken + 1
-		if x ~= 0 or y ~= 0 then
+	-- Right stick, polled every frame; fed to Blizzard's ProcessInput like its own ring's stick feed.
+	local lastAim = 0
+	F:SetScript("OnUpdate", function(self)
+		local x, y, len = CameraStick()
+		if len > 0.1 then
+			lastAim = GetTime()
 			StickKeys(true)
-		else -- centred: the release key-up has fired by now; switch off a moment later to be safe
-			local t = offToken
-			C_Timer.After(0.2, function() if t == offToken then StickKeys(false) end end)
+		elseif stickOn and GetTime() - lastAim > 0.2 then -- centred a moment: the release key-up has fired by now
+			StickKeys(false)
 		end
 		self:ProcessInput(x, y)
-		return false
 	end)
 
 	---------------------------------------------------------------- Blizzard ring hooks (read-only toward Blizzard)
