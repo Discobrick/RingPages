@@ -1,0 +1,16 @@
+# Addon lives in the RingPages/ subfolder; the packager copies the repo root into
+# <package-as>/ and move-folders then promotes the nested addon folder to the zip root.
+package-as: RingPages
+
+move-folders:
+  RingPages/RingPages: RingPages
+
+ignore:
+  - README.md
+  - docs
+  - notes
+  - _ref
+  - .nodeterm
+  - .github
+  - .previews
+  - .gitignore

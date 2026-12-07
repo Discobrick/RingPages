@@ -356,8 +356,16 @@ local function Init()
 	end
 	CreateFrame("Button", "RingPagesCancel"):SetScript("OnClick", function() F:CancelSelection() end)
 
-	-- Stick-direction key events only exist while this CVar is on; we flip it just for our ring's lifetime.
-	local STICK_CVAR, savedStickCVar = "GamePadStickAxisButtons", nil
+	-- Stick-direction key events only exist while this CVar is on. It also turns the left stick into keys (no analog,
+	-- camera-relative movement), so it's on only while the right stick is off-centre: you walk normally, and the
+	-- character pauses only while you aim at a slot.
+	-- ponytail: assumes the stick leaves the deadzone before crossing the key threshold; an instant flick could miss.
+	local STICK_CVAR, savedStickCVar, stickOn, offToken = "GamePadStickAxisButtons", nil, false, 0
+	local function StickKeys(on)
+		if not savedStickCVar or on == stickOn then return end
+		stickOn = on
+		C_CVar.SetCVar(STICK_CVAR, on and "1" or savedStickCVar)
+	end
 
 	local function BindRing()
 		if InCombatLockdown() then return end
@@ -396,10 +404,8 @@ local function Init()
 		self.isCancelled, self.currentIndex, self.lastDistanceSq = false, 0, 0
 		self.SegmentHighlight:Hide()
 		self:EnableGamePadStick(true)
-		savedStickCVar = C_CVar.GetCVar(STICK_CVAR)
-		if savedStickCVar then
-			C_CVar.SetCVar(STICK_CVAR, "1")
-		elseif not self.warned then
+		savedStickCVar, stickOn = C_CVar.GetCVar(STICK_CVAR), false
+		if not savedStickCVar and not self.warned then
 			self.warned = true
 			print("|cffffd100RingPages|r: this client has no " .. STICK_CVAR .. " CVar, so item slots can't fire on release.")
 		end
@@ -409,7 +415,8 @@ local function Init()
 
 	F:SetScript("OnHide", function(self)
 		self:EnableGamePadStick(false)
-		if savedStickCVar then C_CVar.SetCVar(STICK_CVAR, savedStickCVar) end
+		offToken = offToken + 1
+		StickKeys(false)
 		self:EndSelection()
 		for _, seg in ipairs(self.SegmentList) do seg:SetHandler(nil) end
 		Arm(nil)
@@ -420,6 +427,13 @@ local function Init()
 	-- Same stick feed Blizzard's ring gets (InputAxisBinding.lua); returning false = handled, so the camera stays put.
 	F:SetScript("OnGamepadStick", function(self, stick, x, y)
 		if stick ~= "Camera" then return true end
+		offToken = offToken + 1
+		if x ~= 0 or y ~= 0 then
+			StickKeys(true)
+		else -- centred: the release key-up has fired by now; switch off a moment later to be safe
+			local t = offToken
+			C_Timer.After(0.2, function() if t == offToken then StickKeys(false) end end)
+		end
 		self:ProcessInput(x, y)
 		return false
 	end)
