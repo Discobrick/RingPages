@@ -2,6 +2,7 @@
 
 A World of Warcraft **Forever** addon that adds extra pages to the gamepad **Start** menu ring, in the game's own ring style.
 Page with **LB / RB** like the built-in pages. Point the right stick at a slot and let go to use it; no A press needed.
+Items that need placing or a target (a campfire, some quest items) keep the ring open: the slot lights up and **RT** confirms.
 
 ![Main menu ring](.previews/01-main-menu.png)
 

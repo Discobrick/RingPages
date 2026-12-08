@@ -45,6 +45,8 @@
 					<Anchor point="CENTER" relativeKey="$parent.Background"/>
 				</Anchors>
 			</Texture>
+			<!-- Slot waiting for RT: an item that started placement/targeting (RingPages.lua ShowPending). -->
+			<Texture parentKey="PendingHighlight" atlas="gamepad-radial-menu-selected" useAtlasSize="true" hidden="true"/>
 			<Texture parentKey="PageIndicatorBackground" atlas="gamepad-radial-menu-toptext" useAtlasSize="true">
 				<Anchors>
 					<Anchor point="TOP" relativeKey="$parent.HeaderText" relativePoint="BOTTOM" y="4"/>
@@ -72,6 +74,25 @@
 			<Anchors>
 				<Anchor point="CENTER"/>
 			</Anchors>
+		</Frame>
+		<Frame parentKey="ConfirmPrompt" inherits="InputIconTextureFrameTemplate" hidden="true">
+			<Size x="40" y="40"/>
+			<KeyValues>
+				<KeyValue key="mappedButtonKey" value="GAMEPAD_TRIGGER_RIGHT" type="global"/>
+				<KeyValue key="useDropShadow" value="true" type="boolean"/>
+			</KeyValues>
+			<Anchors>
+				<Anchor point="CENTER" relativeKey="$parent.Background" y="10"/>
+			</Anchors>
+			<Layers>
+				<Layer level="OVERLAY">
+					<FontString parentKey="Label" inherits="GameFontNormal" text="Confirm">
+						<Anchors>
+							<Anchor point="TOP" relativePoint="BOTTOM" y="-4"/>
+						</Anchors>
+					</FontString>
+				</Layer>
+			</Layers>
 		</Frame>
 		<Frame parentKey="Segment1" inherits="GamepadRadialSegmentTemplate" parentArray="SegmentList" id="1">
 			<Anchors><Anchor point="CENTER" x="150" relativeKey="$parent.Background"/></Anchors>

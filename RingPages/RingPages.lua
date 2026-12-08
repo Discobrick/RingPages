@@ -88,18 +88,51 @@ local function Init()
 		return cmd .. text:gsub("%%s", function() return target end)
 	end
 
+	-- Placement (campfire) and other targeted items: the first use only starts targeting. Then the ring stays open,
+	-- the slot is highlighted and RT (this button, bound while the ring is open) uses it again = confirms.
+	-- ponytail: out of combat only; in combat the useBtn snippet closes the ring first, as before.
+	local confirmBtn = CreateFrame("Button", "RingPagesConfirm", UIParent, "SecureActionButtonTemplate")
+	confirmBtn:RegisterForClicks("AnyDown")
+	confirmBtn:SetAttribute("useOnKeyDown", true)
+	SecureHandlerSetFrameRef(confirmBtn, "ring", ring)
+	SecureHandlerSetFrameRef(ring, "confirm", confirmBtn)
+	-- Close after the use (post body); the ring's _onhide clears "type", so RT is inert until the next pending slot.
+	SecureHandlerWrapScript(confirmBtn, "OnClick", secureHeader,
+		[[ if self:GetAttribute("type") then return nil, true end ]],
+		[[ self:GetFrameRef("ring"):Hide() ]])
+
+	local pending -- handler of the slot waiting for RT
+	F.PendingHighlight:SetVertexColor(1, 0.82, 0)
+	local function ShowPending()
+		local seg = pending and pending.segment
+		local on = seg and seg.handler == pending -- paged away: the segment shows another slot now
+		if on then
+			local rad, x, y = seg:GetSegmentRotationAndOffset()
+			F.PendingHighlight:ClearAllPoints()
+			F.PendingHighlight:SetPoint("CENTER", F.Background, x, y)
+			F.PendingHighlight:SetRotation(rad)
+		end
+		F.PendingHighlight:SetShown(on)
+		F.ConfirmPrompt:SetShown(pending ~= nil)
+	end
+
 	useBtn:SetScript("PreClick", function(self, _, down)
 		if InCombatLockdown() then return end
 		if down then self:SetAttribute("type", nil) return end -- else PostClick would close the ring
 		-- armed.secure = the slot's SecureActionButton attributes, e.g. { type = "item", item = "0 3" } or { type = "macro", macro = 5 }
 		local s = armed and armed.secure and CameraStickLen() < RELEASE_LEN and armed.secure or {}
+		self.used = armed
 		self:SetAttribute("type", s.type)
 		self:SetAttribute("item", s.item)
 		self:SetAttribute("macro", s.macro)
 		self:SetAttribute("macrotext", s.macrotext and PhraseMacro(armed.text, true))
 	end)
 	useBtn:SetScript("PostClick", function(self)
-		if self:GetAttribute("type") and not InCombatLockdown() then ring:Hide() end -- combat: the snippet hid it
+		if not self:GetAttribute("type") or InCombatLockdown() then return end -- combat: the snippet hid it
+		if not SpellIsTargeting() then ring:Hide() return end
+		pending = self.used
+		for _, a in ipairs({ "type", "item", "macro", "macrotext" }) do confirmBtn:SetAttribute(a, self:GetAttribute(a)) end
+		ShowPending()
 	end)
 
 	-- Combat: PreClick can't set attributes, so this snippet picks the slot itself. It reads the right stick
@@ -533,7 +566,7 @@ local function Init()
 	for _, k in ipairs({ "PADRSTICKUP", "PADRSTICKDOWN", "PADRSTICKLEFT", "PADRSTICKRIGHT" }) do
 		onshow = onshow .. Bind(k, "RingPagesUseButton")
 	end
-	onshow = onshow .. Bind(GAMEPAD_STICK_RIGHT_PRESS, "RingPagesCancel")
+	onshow = onshow .. Bind(GAMEPAD_STICK_RIGHT_PRESS, "RingPagesCancel") .. Bind(GAMEPAD_TRIGGER_RIGHT, "RingPagesConfirm")
 	-- The stick CVar turns the left stick into these keys: walk with them while the ring is open. Their own owner never
 	-- clears them (inert while the CVar is off): a held key must still get its key-up after the ring closes, or the
 	-- character walks on until a keyboard move key is pressed.
@@ -550,7 +583,7 @@ local function Init()
 			if k then self:SetBindingClick(true, k, "RingPagesClose") end
 		end
 	]])
-	ring:SetAttribute("_onhide", "self:ClearBindings()")
+	ring:SetAttribute("_onhide", [[ self:ClearBindings(); self:GetFrameRef("confirm"):SetAttribute("type", nil) ]])
 	blizzOwner:SetAttribute("_onshow", [[ self:SetAttribute("bp", 2) ]]) -- Blizzard's ring opens on page 2
 	blizzOwner:SetAttribute("_onhide", "self:ClearBindings()")
 	-- R's OnShow binds LB/RB to its own paging AFTER its children's OnShow ran (a child binding there loses), and
@@ -586,6 +619,7 @@ local function Init()
 		for i = 1, Total() do list[i] = Dot(fDots, i, F) end
 		for i = Total() + 1, #fDots do fDots[i]:Hide() end
 		LayoutDots(F, list, pos)
+		ShowPending()
 		PlaySound(SOUNDKIT.GAMEPAD_RADIAL_MENU_TAB_OVER)
 		Route()
 	end
@@ -616,6 +650,10 @@ local function Init()
 		self:EndSelection()
 		for _, seg in ipairs(self.SegmentList) do seg:SetHandler(nil) end
 		Arm(nil)
+		-- Closed without RT (B, paging onto Blizzard's ring): drop the half-started placement too.
+		if pending and SpellIsTargeting() then SpellStopTargeting() end
+		pending = nil
+		ShowPending()
 		if not transitioning then PlaySound(SOUNDKIT.GAMEPAD_RADIAL_MENU_CLOSE) end
 	end)
 
