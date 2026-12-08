@@ -13,3 +13,4 @@ ignore:
   - .github
   - .previews
   - .gitignore
+  - social-previewmini.png
