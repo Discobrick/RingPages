@@ -484,18 +484,20 @@ local function Init()
 	CreateFrame("Button", "RingPagesCancel"):SetScript("OnClick", function() F:CancelSelection() end)
 
 	-- Stick-direction key events only exist while this CVar is on. It also turns the left stick into keys (no analog,
-	-- camera-relative movement), so it's on only while the right stick is off-centre: you walk normally, and the
-	-- character pauses only while you aim at a slot.
-	-- ponytail: assumes the stick leaves the deadzone before crossing the key threshold; an instant flick could miss.
+	-- camera-relative movement). It's on the whole time a ring of ours is open: switching it on when the aim starts
+	-- was too late for quick flicks (no key-up = no release). Walking still works: the ring binds the left-stick
+	-- keys to move/strafe while it's open (digital, 8 directions).
 	local STICK_CVAR, stickOn = "GamePadStickAxisButtons", false
 	local hasStickCVar = C_CVar.GetCVar(STICK_CVAR) ~= nil
 	-- Always restore to "0": a /reload with the ring open used to leave "1" saved, which kills the left stick everywhere.
 	-- ponytail: assumes nothing else wants stick keys on.
 	if hasStickCVar then C_CVar.SetCVar(STICK_CVAR, "0") end
+	local stickCapture -- below
 	local function StickKeys(on)
 		if not hasStickCVar or on == stickOn then return end
 		stickOn = on
 		C_CVar.SetCVar(STICK_CVAR, on and "1" or "0")
+		stickCapture:EnableGamePadStick(on) -- it blocks analog walking, so only alongside the keys (digital walking)
 	end
 
 	-- v0.8.1 zeroed the camera speed CVars while open (it didn't stop the camera); put back any it left behind.
@@ -504,18 +506,15 @@ local function Init()
 		RingPagesDB.camSpeed = nil
 	end
 
-	-- Any frame with stick input enabled swallows BOTH sticks (no walking, no camera), whatever its handler returns.
-	-- So the right stick is polled every frame (F's OnUpdate), and stick capture is switched on only while you aim:
-	-- the camera holds still while aiming, and walking works whenever you're not aiming.
-	-- ponytail: the camera may twitch for the first frame of a push, before capture kicks in.
-	local stickCapture = CreateFrame("Frame")
-	stickCapture:SetScript("OnGamepadStick", function() return false end)
-	stickCapture:EnableGamePadStick(false) -- setting the script may enable it; only on while aiming
-
-	local function CameraStick()
+	-- Holds the camera while the stick keys are on: eats the right stick. Analog walking is blocked too, whatever the
+	-- handler returns (the left-stick keys still get through). The right stick is polled in F's OnUpdate instead.
+	stickCapture = CreateFrame("Frame")
+	stickCapture:SetScript("OnGamepadStick", function(_, stick) return stick ~= "Camera" end)
+	stickCapture:EnableGamePadStick(false) -- setting the script may enable it; StickKeys switches it
+	local function Stick(name) -- "Camera" or "Movement"
 		local state = C_GamePad.GetDeviceMappedState()
 		for i = 1, state and state.stickCount or 0 do
-			if C_GamePad.StickIndexToConfigName(i - 1) == "Camera" then
+			if C_GamePad.StickIndexToConfigName(i - 1) == name then
 				local s = state.sticks[i]
 				return s.x, s.y, s.len
 			end
@@ -523,13 +522,6 @@ local function Init()
 		return 0, 0, 0
 	end
 
-	local aiming, lastAim = false, 0
-	local function Aim(on)
-		if aiming == on then return end
-		aiming = on
-		stickCapture:EnableGamePadStick(on)
-		StickKeys(on)
-	end
 
 	-- Our bindings live exactly as long as a ring is visible: set/cleared by secure snippets, so also in combat.
 	local function Bind(key, target) return ("self:SetBindingClick(true, %q, %q)\n"):format(key, target) end
@@ -542,6 +534,10 @@ local function Init()
 		onshow = onshow .. Bind(k, "RingPagesUseButton")
 	end
 	onshow = onshow .. Bind(GAMEPAD_STICK_RIGHT_PRESS, "RingPagesCancel")
+	-- The stick CVar turns the left stick into these keys: walk with them while the ring is open.
+	for k, cmd in pairs({ PADLSTICKUP = "MOVEFORWARD", PADLSTICKDOWN = "MOVEBACKWARD", PADLSTICKLEFT = "STRAFELEFT", PADLSTICKRIGHT = "STRAFERIGHT" }) do
+		onshow = onshow .. ("self:SetBinding(true, %q, %q)\n"):format(k, cmd)
+	end
 	local paging = Bind(LB, "RingPagesPrev") .. Bind(RB, "RingPagesNext")
 	ring:SetAttribute("_onshow", onshow .. paging .. [[
 		for i = 1, 2 do
@@ -601,8 +597,6 @@ local function Init()
 	end)
 
 	F:SetScript("OnHide", function(self)
-		aiming = true
-		Aim(false)
 		StickKeys(false)
 		self:EndSelection()
 		for _, seg in ipairs(self.SegmentList) do seg:SetHandler(nil) end
@@ -612,13 +606,11 @@ local function Init()
 
 	-- Right stick, polled every frame and fed to Blizzard's ProcessInput (its ring gets the same x, y).
 	F:SetScript("OnUpdate", function(self)
-		local x, y, len = CameraStick()
-		if len > 0.1 then
-			lastAim = GetTime()
-			Aim(true)
-		elseif aiming and GetTime() - lastAim > 0.2 then -- centred a moment: the release key-up has fired by now
-			Aim(false)
-		end
+		local x, y, len = Stick("Camera")
+		-- A stick key only goes down when the stick crosses its threshold: switching the CVar on mid-walk would leave
+		-- no movement key held (you stop). So if you walk in, keep walking analog until you let go or start aiming.
+		-- ponytail: aiming while still walking from before the open stops you until you re-push the left stick.
+		if not stickOn and (len > 0.1 or select(3, Stick("Movement")) < 0.1) then StickKeys(true) end
 		self:ProcessInput(x, y)
 	end)
 
