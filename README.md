@@ -45,3 +45,9 @@ Copy or link the `RingPages` folder into `World of Warcraft\_forever_\Interface\
 - Combat: all pages work in combat, but they show your bags as they were when combat started; bag changes during combat show up after it. In combat, `%s` in a phrase only uses your hard target (not soft targets).
 - **Using items while moving can be unreliable.** While one of the added pages is open, the left stick walks digitally (8 directions, full speed). If you were already walking when the page opened, you keep walking normally until you let go of the left stick or start aiming. Aiming without letting go first stops you until you push the stick again, and quick flicks may then need a short hold to register. Standing still is the reliable way to use items.
 - Each settings page must fit on screen without scrolling, or the controller can't reach the rows below the fold. This can happen at a very large UI scale.
+
+## License
+
+Copyright (C) 2026 Emils Kaldbergs. RingPages is free software under the [GNU General Public License v3.0](LICENSE): use, change and share it freely. Keep the copyright notice, and if you share a modified version, share its source under the same license.
+
+Improved something? Please send it back as a pull request or an issue, so everyone gets it.
