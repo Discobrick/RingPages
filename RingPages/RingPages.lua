@@ -534,9 +534,14 @@ local function Init()
 		onshow = onshow .. Bind(k, "RingPagesUseButton")
 	end
 	onshow = onshow .. Bind(GAMEPAD_STICK_RIGHT_PRESS, "RingPagesCancel")
-	-- The stick CVar turns the left stick into these keys: walk with them while the ring is open.
+	-- The stick CVar turns the left stick into these keys: walk with them while the ring is open. Their own owner never
+	-- clears them (inert while the CVar is off): a held key must still get its key-up after the ring closes, or the
+	-- character walks on until a keyboard move key is pressed.
+	local walker = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
+	SecureHandlerSetFrameRef(ring, "walker", walker)
+	onshow = onshow .. 'local walker = self:GetFrameRef("walker")\n'
 	for k, cmd in pairs({ PADLSTICKUP = "MOVEFORWARD", PADLSTICKDOWN = "MOVEBACKWARD", PADLSTICKLEFT = "STRAFELEFT", PADLSTICKRIGHT = "STRAFERIGHT" }) do
-		onshow = onshow .. ("self:SetBinding(true, %q, %q)\n"):format(k, cmd)
+		onshow = onshow .. ("walker:SetBinding(true, %q, %q)\n"):format(k, cmd)
 	end
 	local paging = Bind(LB, "RingPagesPrev") .. Bind(RB, "RingPagesNext")
 	ring:SetAttribute("_onshow", onshow .. paging .. [[
@@ -589,6 +594,7 @@ local function Init()
 		self.isCancelled, self.currentIndex, self.lastDistanceSq = false, 0, 0
 		self.SegmentHighlight:Hide()
 		stickOn = C_CVar.GetCVar(STICK_CVAR) == "1"
+		stickCapture:EnableGamePadStick(stickOn) -- reopened before walkOut switched the keys off
 		if not hasStickCVar and not self.warned then
 			self.warned = true
 			print("|cffffd100RingPages|r: this client has no " .. STICK_CVAR .. " CVar, so item slots can't fire on release.")
@@ -596,8 +602,17 @@ local function Init()
 		GoTo(self.pos)
 	end)
 
+	-- Closed while walking: the CVar stays on until the left stick centers, so the held key's key-up stops the walk.
+	local walkOut = CreateFrame("Frame")
+	walkOut:Hide()
+	walkOut:SetScript("OnUpdate", function(self)
+		if ring:IsShown() then self:Hide() -- reopened: F's OnShow/OnUpdate own the stick keys again
+		elseif select(3, Stick("Movement")) < 0.1 then StickKeys(false); self:Hide() end
+	end)
+
 	F:SetScript("OnHide", function(self)
-		StickKeys(false)
+		stickCapture:EnableGamePadStick(false) -- camera back right away
+		if stickOn and select(3, Stick("Movement")) >= 0.1 then walkOut:Show() else StickKeys(false) end
 		self:EndSelection()
 		for _, seg in ipairs(self.SegmentList) do seg:SetHandler(nil) end
 		Arm(nil)
