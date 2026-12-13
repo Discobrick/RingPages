@@ -4,7 +4,7 @@ A World of Warcraft **Forever** addon that adds extra pages to the gamepad **Sta
 Page with **LB / RB** like the built-in pages. Point the right stick at a slot and let go to use it; no A press needed.
 Items that need placing or a target (a campfire, some quest items) keep the ring open: the slot lights up and **RT** confirms.
 
-![Main menu ring](.previews/01-main-menu.png)
+![Main menu ring](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/01-main-menu.png)
 
 ## Pages
 
@@ -15,9 +15,9 @@ Most pages fill themselves: Items, Quest Items, Macros and Addons are built from
 
 | | |
 |---|---|
-| **Items**: usable items from your bags, recipes left out. Stacks show their count. ![Items](.previews/02-items-1.png) | ![Items, page 2](.previews/03-items-2.png) |
-| **Quest Items**: items you can use, or that start a quest. ![Quest items](.previews/04-quest-items.png) | **Phrases**: send a chat line to instance, raid, party or say. `%s` becomes your target's name. ![Phrases](.previews/05-phrases.png) |
-| **Macros**: account and character macros. ![Macros](.previews/06-macros.png) | **Addons**: the minimap buttons of your other addons. ![Addons](.previews/07-addons.png) |
+| **Items**: usable items from your bags, recipes left out. Stacks show their count. ![Items](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/02-items-1.png) | ![Items, page 2](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/03-items-2.png) |
+| **Quest Items**: items you can use, or that start a quest. ![Quest items](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/04-quest-items.png) | **Phrases**: send a chat line to instance, raid, party or say. `%s` becomes your target's name. ![Phrases](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/05-phrases.png) |
+| **Macros**: account and character macros. ![Macros](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/06-macros.png) | **Addons**: the minimap buttons of your other addons. ![Addons](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/07-addons.png) |
 
 ## Settings
 
@@ -25,14 +25,14 @@ Options → AddOns. Both pages work fully with a controller.
 
 **RingPages** turns each page type on or off.
 
-![Settings](.previews/08-settings.png)
+![Settings](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/08-settings.png)
 
 **RingPages Phrases** edits the phrase pages. Pick a page, add or delete pages, rename them and edit up to 8 phrases each.
 Delete asks for a second press on the button itself. Typing needs a keyboard or an on-screen keyboard (Steam, Windows, PadChat).
 
-![Phrase settings](.previews/09-settings-phrases.png)
-![Custom phrase page settings](.previews/10-settings-phrases-custom.png)
-![Custom phrase page on the ring](.previews/11-custom-phrase-page.png)
+![Phrase settings](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/09-settings-phrases.png)
+![Custom phrase page settings](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/10-settings-phrases-custom.png)
+![Custom phrase page on the ring](https://raw.githubusercontent.com/Discobrick/RingPages/master/.previews/11-custom-phrase-page.png)
 
 `/ringpages` opens the settings.
 
